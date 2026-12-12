@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.0.2
+
+Released 2026-12-12. Clean sound, and loudspeakers that ring down.
+
+- **No more distortion.** The end of the chain squeezed every sound (a soft clipper always at work, and a limiter that
+  wobbled on low notes): even a plain onde carried 4 % of distortion. Now a pure onde is clean to -90 dB, low or high.
+  The limiter is only a safety: one loudspeaker at 100 with the touche full stays under it; all four at 100 reach it,
+  and it turns the sound down smoothly. The springs and the strings computed in 16 bits and clipped inside when
+  turned up: now they have room (32 bits). The levels are balanced again (the factory sounds peak well under the limit).
+- **The gong rings down.** Its resonators were caught in fixed point's trap: once excited, they hung on forever. Now they
+  carry extra bits, round, and ring down to silence in a few seconds. And it is a real gong-speaker: it buzzes against
+  the cone as loud as the voice and each new note knocks it, so it shimmers whatever note you play.
+- **Every loudspeaker the same.** A diffuseur's level is now its volume: turned down, its ringing goes quiet at once
+  (before, only what went into it was turned down). Each rings down to silence by itself and then rests.
+- RÉSONANCE: a bigger SPRING no longer gets much louder, and the four springs stay apart at the smallest size.
+- The sound check: a distortion test (low, middle and high), the gong and all four loudspeakers ringing down, and
+  turning them down while they ring.
+
 ## 0.0.1
 
 Released 2026-12-12.

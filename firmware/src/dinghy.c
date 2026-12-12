@@ -410,7 +410,7 @@ static void sound_publish(void)
     rev_size_q15 = pat.v[PR_SPRING] * 327;
     gong_tune();
     strings_tune();
-    level_q15 = 26000;
+    level_q15 = 20000;            /* (the master: the factory sounds stay under the limiter) */
     arp_on = pat.v[PR_ARP_ON];
     arp_pattern = pat.v[PR_ARP_PAT];
     arp_rate = pat.v[PR_ARP_RATE];

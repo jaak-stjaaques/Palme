@@ -155,13 +155,16 @@ It eases off while the ring slides. **LFO again** switches it on and off.
   <img src="screenshots/diffuseurs2.png" width="320" alt="DIFFUSEURS 2: the same four loudspeakers; SPRING MOYEN, GONG 233 HZ, CORDES 3.2 S, ACCORD CHROMATIQUE">
 </p>
 
-The Ondes' four loudspeakers, played together, each as loud as you set it. They are lettered **A B C D**, as the
+The Ondes' four loudspeakers, played together, each as loud as you set it. A level is the loudspeaker's **volume**:
+turn it down and its ringing goes down with it, at once. Each one also **rings down to silence by itself** after you
+stop: the springs in a few seconds, the gong in three to four, the strings as long as CORDES says. They are lettered **A B C D**, as the
 switches on the Ondes' drawer were. Each drawing is as bright as its level, and lights amber where it sounds: the cone,
 the springs, the gong, each string of the palme.
 
 - **PRINCIPAL** (A): the plain loudspeaker, in the middle.
 - **RÉSONANCE** (B): a cabinet of **springs**: a spring reverb, with the springs' slight smear on high notes.
-- **MÉTALLIQUE** (C): a **gong** for a cone (to the left). What you play makes the gong ring: a metallic halo.
+- **MÉTALLIQUE** (C): a **gong** for a cone (to the left). What you play makes the gong shimmer: it buzzes against
+  the cone as loud as the voice, and each new note knocks it. It rings on for a few seconds after you stop.
 - **PALME** (D): **twelve strings**, tuned to the twelve notes of an octave (to the right). Nobody plucks them: they
   **ring along with what you play** when it is in tune with them, and sing on after you stop. A note a quarter tone off
   leaves them almost still.
@@ -242,5 +245,9 @@ every time round. Up to 4 lanes, drawn under the notes. (GLISS, OUVERTURE or the
 
 ## Safe for your ears
 
-The output goes through a DC blocker, a peak limiter and a soft ceiling. The sound check (`tests/sound_check.py`)
-plays every factory sound and the worst case (everything up, all four diffuseurs) and checks the peaks stay under it.
+Every sound is clean: nothing clips inside PALME, and the limiter at the end is only a safety. With one diffuseur up
+and the touche full, the sound stays well under it; only all four at 100 together reach it, and then it turns the
+whole sound down smoothly instead of distorting it. A DC blocker and a soft knee over the last few dB close the chain.
+The sound check (`tests/sound_check.py`) plays a pure onde low, middle and high and checks its harmonics stay 60 dB
+under it, plays every factory sound and the worst case and checks the peaks, and checks that every loudspeaker rings
+down to silence by itself and goes quiet when it is turned down.
