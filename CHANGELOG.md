@@ -2,6 +2,8 @@
 
 ## 0.0.1
 
+Released 2026-12-12.
+
 The first PALME, on Dinghy (taken from SCANLINE 0.0.1's platform, look and pages): an Ondes Martenot. See [the operator manual](docs/OPERATOR-MANUAL.md).
 
 - **One voice on a wire**: MODE CLAVIER (the keys play notes) or RUBAN (the keys send the ring, it always slides,
