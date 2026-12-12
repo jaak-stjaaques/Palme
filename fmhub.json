@@ -1,0 +1,12 @@
+{
+  "what": "An Ondes Martenot, after Maurice Martenot's instrument of 1928: one singing voice on a wire. In RUBAN mode the keys send the ring and it slides there; in CLAVIER they play notes. La touche swells every note open by itself (its speed on the SELECT knob). Le tiroir adds the Ondes' timbres like organ stops (onde, creux, gambe, nasillard, octaviant, souffle). A player's vibrato. Les diffuseurs, played together: principal, springs, a gong, and the palme, twelve strings that ring along with what you play. The second of the classic series, after SCANLINE.",
+  "kinds": [
+    "synth",
+    "mono"
+  ],
+  "play": "https://joakimeriksson.github.io/fm1-emu/",
+  "cheat": "https://github.com/jaak-stjaaques/Palme/blob/main/docs/OPERATOR-MANUAL.md",
+  "image": "docs/fmhub-card.png",
+  "color": "#FFA31A",
+  "sounds": "presets"
+}

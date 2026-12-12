@@ -1,0 +1,70 @@
+# The screenshots of docs/screenshots and the hub card: tests/run_host.sh tests/scripts/shots.txt (PALME)
+# boot 900, home (RUBAN, a slide) 3400, tiroir 4300, tiroir 2 4900, touche 5600, vibrato 7400, diffuseurs 9400,
+# diffuseurs 2 9900, arp 11600, seq 16000, glo 16500, glo 2 16900
+# buttons: 0 OCT- 1 OCT+ 2 FX 3 SEL 4 ENV 5 LFO 6 EDIT 7 GLO 8 HOME 9 SAVE 10 ARP 11 SEQ 12 PLAY 13 REC
+# encoders: 0 SELECT 1 ALGORITHM 2..5 KNOB1..4 6 PRESETS
+# keys: bit 0 = F3; C4 = bit 7, E4 bit 11, G4 bit 14, C5 bit 19
+900 shot
+1000 enc 6 1
+1200 keys 0x80
+1900 keys 0x4080
+2500 keys 0x84080
+3000 keys 0x80080
+3400 shot
+3500 keys 0
+3600 btn 6
+3700 keys 0x800
+4300 shot
+4400 btn 6
+4900 shot
+5000 btn 4
+5100 keys 0x4000
+5600 shot
+5700 keys 0
+5800 btn 5
+5900 keys 0x80
+7400 shot
+7500 keys 0
+7600 btn 2
+7700 enc 5 8
+7800 keys 0x4000
+8600 keys 0x80
+9400 shot
+9450 keys 0
+9500 btn 2
+9900 shot
+10500 btn 10
+10600 btn 10
+10700 keys 0x84080
+11600 shot
+11700 keys 0
+11800 btn 10
+# SEQ: four notes and a rest, then PLAY and REC: GLISS turned on HOME
+11900 btn 13
+12000 keys 0x80
+12100 keys 0
+12200 keys 0x800
+12300 keys 0
+12400 keys 0x4000
+12500 keys 0
+12600 btn 3
+12700 keys 0x80000
+12800 keys 0
+12900 btn 13
+13000 btn 12
+13500 btn 13
+13600 btn 8
+13700 enc 3 -12
+14000 enc 3 16
+14400 enc 3 -8
+14800 btn 13
+14900 btn 11
+16000 shot
+16100 btn 12
+16200 btn 7
+16300 enc 4 1
+16400 enc 5 20
+16500 shot
+16600 btn 7
+16900 shot
+17500 end
