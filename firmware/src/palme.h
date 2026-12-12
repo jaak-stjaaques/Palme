@@ -308,9 +308,9 @@ static int32_t aimant_nearest(int32_t p)
 static const uint16_t rv_comb_len[RV_C] = {2203, 2477, 1957, 2713};
 static const uint16_t rv_ap_len[RV_A] = {556, 441, 579, 337};
 static const uint16_t sp_len[3] = {113, 179, 241};
-static int16_t rv_comb[RV_C][4096] POOL;
-static int16_t rv_ap[RV_A][1024] POOL;
-static int16_t sp_ap[3][256] POOL;
+static int32_t rv_comb[RV_C][4096] POOL;      /* (32-bit: the springs' room never clips inside) */
+static int32_t rv_ap[RV_A][1024] POOL;
+static int32_t sp_ap[3][256] POOL;
 static uint32_t rv_w;
 static int32_t rv_lp[RV_C];
 
@@ -319,31 +319,48 @@ static inline int32_t allpass(uint32_t i, int32_t x)
     uint32_t L = rv_ap_len[i];
     int32_t d = rv_ap[i][(rv_w - L) & 1023u];
     int32_t v = x + (d >> 1);
-    rv_ap[i][rv_w & 1023u] = (int16_t)clampi(v, -32767, 32767);
+    rv_ap[i][rv_w & 1023u] = clampi(v, -(1 << 24), 1 << 24);
     return d - (v >> 1);
 }
 static inline int32_t spring_ap(uint32_t i, int32_t x)   /* (a steeper allpass: 0.6) */
 {
     int32_t d = sp_ap[i][(rv_w - sp_len[i]) & 255u];
     int32_t v = x + mul15(d, 19661);
-    sp_ap[i][rv_w & 255u] = (int16_t)clampi(v, -32767, 32767);
+    sp_ap[i][rv_w & 255u] = clampi(v, -(1 << 24), 1 << 24);
     return d - mul15(v, 19661);
 }
 
 /* METALLIQUE: a gong's six modes, each a two-pole resonator */
-static int32_t gong_y1[6], gong_y2[6];
+#define GONG_SH 10                              /* the gong's state carries 10 bits more than the sound: it rings down */
+static int32_t gong_y1[6], gong_y2[6];         /* to silence instead of sticking at a small level (fixed point's trap) */
+static uint32_t gong_quiet, str_quiet, rv_quiet;   /* blocks each has been near silent with nothing coming in */
 
 /* PALME: twelve strings, each a delay as long as its note with a gentle loss (two samples averaged) */
 #define STR_N 512u
-static int16_t str_buf[NSTR][STR_N] POOL;
-static int16_t str_prev[NSTR];
+#define STR_SH 8                                /* the strings carry 8 bits more than the sound, for the same reason */
+static int32_t str_buf[NSTR][STR_N] POOL;
+static int32_t str_prev[NSTR];
 static uint32_t str_w;
 static int32_t str_env[NSTR];
 
 /* ================================================================================================ the block */
-static uint32_t ph, noise_s = 0x13579BDu;
+static uint32_t ph, noise_s = 0x13579BDu, gong_rnd = 0x600D5EEDu;
+#ifndef GONG_KNOCK
+#define GONG_KNOCK 128
+#endif
+#ifndef GONG_RATTLE
+#define GONG_RATTLE 48
+#endif
+static int32_t gong_strike;                     /* the cone knocking the gong at each new note: a short rush */
 static int32_t noise_lp, amp_prev;
-static int32_t out_dc[2], lim_env;
+static int32_t out_dc[2], lim_env, lim_gain = Q15, lim_at;
+#define LIM_TH 24000                            /* the limiter's threshold, -2.7 dBFS */
+#define KNEE 26000                              /* the soft knee above it: never past 32000 */
+#define R_GAIN 36000                            /* each loudspeaker's own make-up, so that each alone at 100 */
+#define M_GAIN 36000                            /* sounds about as loud as the PRINCIPAL alone */
+#define A_GAIN 36000
+static int32_t lv_now[DIFFS];                   /* the loudspeakers' levels, eased (no zipper) */
+static inline int32_t mul15r(int32_t a, int32_t b) { return (int32_t)(((int64_t)a * b + 16384) >> 15); }
 
 static void palme_block(int32_t *out, uint32_t frames)
 {
@@ -373,6 +390,7 @@ static void palme_block(int32_t *out, uint32_t frames)
             bloom_len = t_open_blocks;
             since_art = 0;
             art_pub++;
+            gong_strike = mul15(t_full_q15, vel_q15);   /* (the gong is struck by the attack, whatever the note) */
             art_now = 0;
         }
         tch_target = mul15(t_full_q15, vel_q15);
@@ -439,21 +457,26 @@ static void palme_block(int32_t *out, uint32_t frames)
         amp_prev = amp;
         int32_t lo = stop_q15[S_O], lc = stop_q15[S_C], lg = stop_q15[S_G], ln = stop_q15[S_N], l8 = stop_q15[S_8];
         int32_t lpg = stop_q15[S_PG], ls = stop_q15[S_S];
-        int32_t dp = diff_q15[D_PRINCIPAL], dr = diff_q15[D_RESONANCE], dm = diff_q15[D_METAL], dpa = diff_q15[D_PALME];
+        int32_t dr = diff_q15[D_RESONANCE], dm = diff_q15[D_METAL], dpa = diff_q15[D_PALME];
         uint8_t live = amp0 || amp;
 
         /* the space's numbers */
         int32_t rsize = rev_size_q15;
-        int32_t rfb = 21000 + (int32_t)(((int64_t)rsize * 9800) >> 15);
+        int32_t rfb = 21000 + (int32_t)(((int64_t)rsize * 8500) >> 15);   /* (0.64 .. 0.90) */
+        int32_t rcomp = Q15 - (int32_t)(((int64_t)rsize * 19000) >> 15);
         int32_t rdamp = 7000 + (int32_t)(((int64_t)(Q15 - rsize) * 12000) >> 15);
         uint32_t rlen[RV_C];
-        for (uint32_t c = 0; c < RV_C; c++) rlen[c] = 700u + (uint32_t)(((uint64_t)(rv_comb_len[c] - 700u) * (uint32_t)rsize) >> 15);
+        for (uint32_t c = 0; c < RV_C; c++) rlen[c] = (uint32_t)rv_comb_len[c] * (9830u + ((uint32_t)rsize * 22937u >> 15)) >> 15;   /* (30 .. 100 %: the four stay apart) */
         int32_t a1[6], a2[6], gg[6];
         for (uint32_t m = 0; m < 6u; m++) { a1[m] = gong_a1[m]; a2[m] = gong_a2[m]; gg[m] = gong_g[m]; }
         uint32_t sl8[NSTR];
         int32_t sloss[NSTR], sin_[NSTR];
         for (uint32_t k = 0; k < NSTR; k++) { sl8[k] = str_len_q8[k]; sloss[k] = str_loss_q15[k]; sin_[k] = str_in_q15[k]; }
-        int32_t strpk[NSTR] = {0}, gpk = 0, spk = 0, ppk = 0, lvl = level_q15;
+        int32_t strpk[NSTR] = {0}, gpk = 0, spk = 0, rpk = 0, rraw = 0, ppk = 0, lvl = level_q15;
+        for (uint32_t i = 0; i < DIFFS; i++) lv_now[i] += (diff_q15[i] - lv_now[i]) >> 2;
+        int32_t lp_ = lv_now[D_PRINCIPAL], lr_ = mul15(lv_now[D_RESONANCE], R_GAIN), lm_ = mul15(lv_now[D_METAL], M_GAIN);
+        int32_t la_ = mul15(lv_now[D_PALME], A_GAIN);
+        uint8_t r_run = rv_quiet <= 2000u || (dr && live), g_run = gong_quiet <= 200u || (dm && live), s_run = str_quiet <= 200u || (dpa && live);
 
         for (uint32_t s = 0; s < n; s++) {
             /* ---- the voice: the drawer's timbres, added */
@@ -479,85 +502,120 @@ static void palme_block(int32_t *out, uint32_t frames)
                 x = mul15(x, amp0 + amp_step * (int32_t)s);
             }
 
-            /* ---- PRINCIPAL */
-            int32_t pr = mul15(x, dp);
+            /* ---- the loudspeakers. Each gets the voice as it is (if it is on at all) and its level is its volume:
+             * turned down, its ringing goes down with it. Each rings down to silence by itself. Headroom: one of
+             * them at 100 and the touche full peaks near -6 dBFS; all of them together, the limiter catches. */
+            int32_t pr = mul15(x, lp_) >> 1;    /* PRINCIPAL */
             int32_t L = pr, R = pr;
 
-            /* ---- RESONANCE: the springs, then the room */
-            int32_t rin = mul15(x, dr) >> 1;
-            rin = spring_ap(2, spring_ap(1, spring_ap(0, rin)));
-            int32_t racc = 0;
-            for (uint32_t c = 0; c < RV_C; c++) {
-                int32_t d = rv_comb[c][(rv_w - rlen[c]) & 4095u];
-                rv_lp[c] += (int32_t)(((int64_t)(d - rv_lp[c]) * (Q15 - rdamp)) >> 15);
-                rv_comb[c][rv_w & 4095u] = (int16_t)clampi(rin + mul15(rv_lp[c], rfb), -32767, 32767);
-                racc += d;
+            /* RESONANCE: the springs, then the room (32-bit: nothing clips inside) */
+            int32_t rl = 0, rr = 0;
+            if (r_run) {
+                int32_t rin = dr ? mul15(x >> 2, rcomp) : 0;   /* (a bigger room builds up more: it gets less) */
+                rin = spring_ap(2, spring_ap(1, spring_ap(0, rin)));
+                int32_t racc = 0;
+                for (uint32_t c = 0; c < RV_C; c++) {
+                    int32_t d = rv_comb[c][(rv_w - rlen[c]) & 4095u];
+                    rv_lp[c] += (int32_t)(((int64_t)(d - rv_lp[c]) * (Q15 - rdamp)) >> 15);
+                    rv_comb[c][rv_w & 4095u] = clampi(rin + mul15r(rv_lp[c], rfb), -(1 << 24), 1 << 24);
+                    racc += d;
+                }
+                racc >>= 1;
+                int32_t ra = racc < 0 ? -racc : racc;
+                if (ra > rraw) rraw = ra;
+                rl = allpass(1, allpass(0, racc)) + (rin >> 2);
+                rr = allpass(3, allpass(2, racc)) + (rin >> 2);
+                rv_w++;
+                rl = mul15(rl, lr_);
+                rr = mul15(rr, lr_);
+                int32_t ar = rl < 0 ? -rl : rl;
+                if (ar > rpk) rpk = ar;
             }
-            racc >>= 1;
-            int32_t rl = allpass(1, allpass(0, racc)), rr = allpass(3, allpass(2, racc));
-            rv_w++;
-            L += rl + (rin >> 1);
-            R += rr + (rin >> 1);
+            L += rl;
+            R += rr;
 
-            /* ---- METALLIQUE: the gong (a little left), the sound through it */
-            int32_t gin = mul15(x, dm), gsum = 0;
-            if (dm || gong_y1[0] || gong_y1[3]) {
+            /* METALLIQUE: the gong (a little left): six modes, each a two-pole resonator, rounded, with extra bits */
+            int32_t g = 0;
+            if (g_run) {
+                int32_t gin = dm ? x : 0, gsum = 0;
+                /* (what sets the modes ringing: the voice; a rattle as loud as the voice (the gong buzzing on the cone:
+                 * it reaches every mode, whatever the note); and at a new note, a knock: a few ms of noise) */
+                int32_t gn = (int32_t)rnd_next(&gong_rnd) - 32768;
+                int32_t gk = gin + mul15(gn, gin < 0 ? -gin : gin) * GONG_RATTLE;
+                if (gong_strike) {
+                    gk += mul15(gn, gong_strike) * GONG_KNOCK;
+                    gong_strike -= (gong_strike >> 7) + 1;
+                    if (gong_strike < 0 || !dm) gong_strike = 0;
+                }
                 for (uint32_t m = 0; m < 6u; m++) {
-                    int32_t y = (int32_t)(((int64_t)a1[m] * gong_y1[m] - (int64_t)a2[m] * gong_y2[m]) >> 29)
-                              + (int32_t)(((int64_t)gg[m] * gin) >> 29);
-                    y = clampi(y, -200000, 200000);
+                    int32_t y = (int32_t)(((int64_t)a1[m] * gong_y1[m] - (int64_t)a2[m] * gong_y2[m] + (1 << 28)) >> 29)
+                              + (int32_t)(((int64_t)gg[m] * gk) >> (29 - GONG_SH));
+                    y = clampi(y, -(200000 << GONG_SH), 200000 << GONG_SH);
                     gong_y2[m] = gong_y1[m];
                     gong_y1[m] = y;
-                    gsum += y;
+                    gsum += y >> GONG_SH;
                 }
+                g = mul15((gsum >> 1) + (gin >> 3), lm_);
+                int32_t ag = gsum < 0 ? -gsum : gsum;
+                if (ag > gpk) gpk = ag;
             }
-            int32_t g = (gsum >> 1) + (gin >> 2);
             L += g;
             R += g - (g >> 2);
 
-            /* ---- PALME: twelve strings (to the right); the voice sets them ringing when it is in tune with them */
-            int32_t pin = mul15(x, dpa), psum = 0;
-            if (dpa || str_env[0] || str_env[5] || str_env[11]) {
+            /* PALME: twelve strings (to the right); the voice sets them ringing when it is in tune with them */
+            int32_t ps = 0;
+            if (s_run) {
+                int32_t pin = dpa ? x : 0, psum = 0;
                 for (uint32_t k = 0; k < NSTR; k++) {
                     uint32_t l = sl8[k], li = l >> 8, f = l & 255u;
-                    int16_t *buf = str_buf[k];
+                    int32_t *buf = str_buf[k];
                     int32_t a = buf[(str_w - li) & (STR_N - 1u)], bb = buf[(str_w - li - 1u) & (STR_N - 1u)];
-                    int32_t rd = a + (((bb - a) * (int32_t)f) >> 8);
+                    int32_t rd = a + (int32_t)(((int64_t)(bb - a) * (int32_t)f) >> 8);
                     int32_t avg = (rd + str_prev[k]) >> 1;
-                    str_prev[k] = (int16_t)rd;
-                    int32_t v = mul15(avg, sloss[k]) + mul15(pin, sin_[k]);
-                    buf[str_w & (STR_N - 1u)] = (int16_t)clampi(v, -32767, 32767);
-                    psum += k & 1u ? rd : rd - (rd >> 2);
-                    int32_t ab = rd < 0 ? -rd : rd;
+                    str_prev[k] = rd;
+                    int32_t v = mul15r(avg, sloss[k]) + ((pin * sin_[k]) >> (15 - STR_SH));
+                    buf[str_w & (STR_N - 1u)] = clampi(v, -(1 << 26), 1 << 26);
+                    int32_t o = rd >> STR_SH;
+                    psum += k & 1u ? o : o - (o >> 2);
+                    int32_t ab = o < 0 ? -o : o;
                     if (ab > strpk[k]) strpk[k] = ab;
                 }
                 str_w++;
+                ps = mul15((psum >> 2) + mul15(pin, 5000), la_);
             }
-            int32_t pd = mul15(pin, 9000);      /* (the palme's soundboard: a little of the voice itself) */
-            L += (psum >> 2) - (psum >> 4) + pd;
-            R += (psum >> 2) + pd;
+            L += ps - (ps >> 3);
+            R += ps;
 
-            int32_t ax = pr < 0 ? -pr : pr, ag = g < 0 ? -g : g, asp = rl < 0 ? -rl : rl;
+            int32_t ax = pr < 0 ? -pr : pr;
             if (ax > ppk) ppk = ax;
-            if (ag > gpk) gpk = ag;
-            if (asp > spk) spk = asp;
 
-            /* ---- the limiter */
-            int32_t o[2] = {L, R}, pk = 0;
+            /* ---- the limiter: a safety, not a sound. Below its threshold nothing is touched; above it the gain comes
+             * down at once and comes back slowly (no wobble on low notes); a soft knee only over the last few dB */
+            int32_t o[2] = {mul15(L, lvl), mul15(R, lvl)}, pk = 0;
             for (uint32_t c = 0; c < 2u; c++) {
-                o[c] = mul15(o[c], lvl);
-                out_dc[c] += o[c] - (out_dc[c] >> 9);
-                o[c] -= out_dc[c] >> 9;
+                out_dc[c] += o[c] - (out_dc[c] >> 10);
+                o[c] -= out_dc[c] >> 10;
                 int32_t a = o[c] < 0 ? -o[c] : o[c];
                 if (a > pk) pk = a;
             }
-            if (pk > lim_env) lim_env += (pk - lim_env) >> 1; else lim_env -= lim_env >> 12;
-            int32_t lg2 = lim_env > 12000 ? (int32_t)(393216000u / (uint32_t)lim_env) : Q15;
+            if (pk > lim_env) lim_env = pk; else lim_env -= (lim_env >> 15) + 1;   /* (back in ~0.75 s) */
+            if (lim_env < 0) lim_env = 0;
+            if (lim_env > LIM_TH) { if (lim_env != lim_at) { lim_at = lim_env; lim_gain = (int32_t)((uint32_t)LIM_TH * 32768u / (uint32_t)lim_env); } }
+            else lim_gain = Q15;
             for (uint32_t c = 0; c < 2u; c++) {
-                int32_t v = mul15(o[c], lg2);
-                out[2u * (b + s) + c] += mul15(softq(v * 2), 16000);
+                int32_t v = mul15(o[c], lim_gain), av = v < 0 ? -v : v;
+                if (av > KNEE) { av = KNEE + (av - KNEE) * 6000 / (av - KNEE + 6000); v = v < 0 ? -av : av; }
+                out[2u * (b + s) + c] += v;
             }
         }
+        /* ---- each loudspeaker, near silent with nothing coming in for a while, is set to rest: its last trace is
+         * cleared (a fixed-point resonance can otherwise hang on at a whisper) and it stops costing anything */
+        { int32_t smax = 0; for (uint32_t k = 0; k < NSTR; k++) if (strpk[k] > smax) smax = strpk[k];
+          uint8_t fed = live != 0;
+          if (r_run && !(dr && fed) && rraw < 4) { if (++rv_quiet > 2000u) { memset(rv_comb, 0, sizeof rv_comb); memset(rv_ap, 0, sizeof rv_ap); memset(sp_ap, 0, sizeof sp_ap); for (uint32_t c = 0; c < RV_C; c++) rv_lp[c] = 0; } } else rv_quiet = 0;
+          if (g_run && !(dm && fed) && gpk < 24) { if (++gong_quiet > 200u) { memset(gong_y1, 0, sizeof gong_y1); memset(gong_y2, 0, sizeof gong_y2); } } else gong_quiet = 0;
+          if (s_run && !(dpa && fed) && smax < 4) { if (++str_quiet > 200u) { memset(str_buf, 0, sizeof str_buf); memset(str_prev, 0, sizeof str_prev); } } else str_quiet = 0; }
+        spk = rpk;
         /* ---- for the screen: how much each loudspeaker sounds */
         for (uint32_t k = 0; k < NSTR; k++) {
             str_env[k] += strpk[k] > str_env[k] ? (strpk[k] - str_env[k]) >> 2 : (strpk[k] - str_env[k]) >> 6;
@@ -571,7 +629,7 @@ static void palme_block(int32_t *out, uint32_t frames)
         if (win >= 2048u) {
             win = 0;
             out_lev_pub = lim_env;
-            lim_pub = lim_env > 12000 ? (int32_t)(393216000u / (uint32_t)lim_env) : Q15;
+            lim_pub = lim_gain;
         }
     }
 }

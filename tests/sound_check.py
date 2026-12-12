@@ -144,18 +144,56 @@ def palme():
     check(a > 150 and a > 3 * b, f"the strings ring on after C4 (RMS {a:.0f}), a quarter tone off much less ({b:.0f})")
 
 
+def goertzel(x, f):
+    """the amplitude of one frequency in x (Hann window)"""
+    n = len(x)
+    k = 2 * math.cos(2 * math.pi * f / FS)
+    s1 = s2 = 0.0
+    for i, v in enumerate(x):
+        w = 0.5 - 0.5 * math.cos(2 * math.pi * i / (n - 1))
+        s1, s2 = v * w + k * s1 - s2, s1
+    return math.sqrt(max(0.0, s1 * s1 + s2 * s2 - k * s1 * s2)) / n
+
+
+def clean():
+    """no distortion: a pure ONDE through the PRINCIPAL, the touche full, a low, a middle and a high note: the
+    harmonics (2 to 6) stay 60 dB under the note"""
+    print("CLEAN")
+    for k, midi in ((0, 53), (7, 60), (26, 79)):
+        a = run(f"clean{k}", PLAIN + ["400 btn 4", f"420 enc {K2} 50", "500 btn 8",
+                                      f"1000 keys {1 << k}", "2500 keys 0"], 2600)
+        x = seg(a, 1.6, 2.1)
+        f0 = 440 * 2 ** ((midi - 69) / 12)
+        h1 = goertzel(x, f0)
+        hs = math.sqrt(sum(goertzel(x, f0 * h) ** 2 for h in range(2, 7) if f0 * h < 20000))
+        db = 20 * math.log10(max(hs, 1e-9) / max(h1, 1e-9))
+        check(db < -60, f"note {midi}: the harmonics {db:.0f} dB under it (RMS {rms(x):.0f})")
+
+
 def gong():
     print("GONG")
     g = run("gong", PLAIN + ["400 btn 2", f"420 enc {K1} -50", f"440 enc {K3} 50", "500 btn 8",
-                             "1000 keys 0x80", "2000 keys 0"], 3500)
-    a, b = rms(seg(g, 1.5, 1.9)), rms(seg(g, 2.3, 2.7))
+                             "1000 keys 0x80", "2000 keys 0"], 9000)
+    a, b, c = rms(seg(g, 1.5, 1.9)), rms(seg(g, 2.3, 2.7)), rms(seg(g, 8.0, 8.9))
     check(a > 300 and b > 60, f"the METALLIQUE: the gong sounds with the note ({a:.0f}) and rings on after it ({b:.0f})")
+    check(c == 0, f"the gong rings down to silence: 6 s after the note, RMS {c:.1f}")
+    # every loudspeaker at 100 with long tails, then each turned down while it still rings: silence at once
+    lines = PLAIN + ["400 btn 2", f"420 enc {K2} 50", f"440 enc {K3} 50", f"460 enc {K4} 50",
+                     "480 btn 2", f"500 enc {K1} 50", f"520 enc {K3} 50", "540 btn 8",
+                     "1000 keys 0x80", "2000 keys 0"]
+    t = run("tails", lines, 16000)
+    d = rms(seg(t, 15.0, 15.9))
+    check(d == 0, f"all four loudspeakers, the longest tails: silence 13 s after the note (RMS {d:.1f})")
+    down = run("down", lines + ["2290 btn 2", "2300 btn 2", f"2320 enc {K2} -50", f"2340 enc {K3} -50", f"2360 enc {K4} -50",
+                                f"2380 enc {K1} -50"], 3000)
+    e, f_ = rms(seg(down, 2.0, 2.25)), rms(seg(down, 2.6, 2.9))
+    check(e > 300 and f_ == 0, f"turned down while they ring: they go quiet ({e:.0f} -> {f_:.1f})")
 
 
 def measure(name, a, t0, t1):
     s = seg(a, t0, t1)
     lev, peak, dc = rms(s), max(abs(v) for v in a), sum(s) / max(1, len(s))
-    ok = peak <= 17500 and abs(dc) <= 300 and lev > 300
+    ok = peak <= (26000 if name == "EVERYTHING" else 22000) and abs(dc) <= 300 and lev > 300   # (22000: under the limiter)
     check(ok, f"{name:14s} LEVEL {lev:6.0f}  PEAK {peak:6d}  DC {dc:+5.0f}")
 
 
@@ -232,6 +270,7 @@ ruban()
 touche()
 hold()
 palme()
+clean()
 gong()
 sounds()
 worst()
