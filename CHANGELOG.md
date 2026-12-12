@@ -2,8 +2,7 @@
 
 ## 0.0.1
 
-The first PALME, on Dinghy (taken from SCANLINE 0.0.1's platform, look and pages): an Ondes Martenot, the second of
-the classic series. See [the operator manual](docs/OPERATOR-MANUAL.md).
+The first PALME, on Dinghy (taken from SCANLINE 0.0.1's platform, look and pages): an Ondes Martenot. See [the operator manual](docs/OPERATOR-MANUAL.md).
 
 - **One voice on a wire**: MODE CLAVIER (the keys play notes) or RUBAN (the keys send the ring, it always slides,
   legato); GLISS (a hand's move, 14 ms to 4.5 s); RING (a nudge up to a whole tone that springs back); the AIMANT,

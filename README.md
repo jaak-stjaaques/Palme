@@ -14,9 +14,7 @@
 
 PALME is an **Ondes Martenot** for the **M‑VAVE FM‑1**, after Maurice Martenot's instrument of 1928: one singing voice,
 a ring that slides along a wire, a glass key that swells the sound, a drawer of timbres and four loudspeakers, one of
-them a gong and one a palm of twelve strings. The second of the **classic series**, after
-[SCANLINE](https://github.com/jaak-stjaaques/Scanline), in its look. Classic and easy: four knobs on each page, and
-the sound is there.
+them a gong and one a palm of twelve strings. Classic and easy: four knobs on each page, and the sound is there.
 
 - **Le ruban**: in **RUBAN** mode the keys tell the **ring** where to go, and it **slides** there, legato, like a hand
   on the wire; in **CLAVIER** mode they play notes. **GLISS** sets the slide, **RING** nudges the ring by hand and
