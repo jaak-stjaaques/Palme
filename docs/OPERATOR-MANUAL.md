@@ -2,7 +2,7 @@
 
 ## The idea in one minute
 
-<p align="center"><img src="screenshots/boot.png" width="320" alt="The boot screen: CLASSIC SERIES 02 on top; the palme drawn in thin lines, a lyre-shaped loudspeaker with its strings fanning out, one string amber; PALME in spaced capitals, ONDES MARTENOT under it"></p>
+<p align="center"><img src="screenshots/boot.png" width="320" alt="The boot screen: the palme drawn in thin lines, a lyre-shaped loudspeaker with its strings fanning out, one string amber; PALME in spaced capitals, ONDES MARTENOT under it"></p>
 
 The **Ondes Martenot** is one of the first electronic instruments, made in Paris by Maurice Martenot in 1928. It sings
 **one note at a time**, a voice close to a human one. You play it in two ways: on a **keyboard**, or by sliding a

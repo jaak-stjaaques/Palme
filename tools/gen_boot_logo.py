@@ -3,7 +3,7 @@
 """Draw PALME's boot logo and pack it into a small RGB565 run-length bitmap: assets/palme-boot.png
 (240 x 240), assets/logo.png (480 x 480) and firmware/gen/palme_boot_logo.h (what the firmware draws).
 
-The logo, in the classic look: black; on top, small and grey, CLASSIC SERIES and the number; the palme, the Ondes
+The logo, in the classic look: black; the palme, the Ondes
 Martenot's loudspeaker of twelve strings, drawn in hairlines, one string amber (the one that answers the note); register
 marks at its corners; under it PALME in spaced capitals and ONDES MARTENOT in small ones. The firmware writes the
 version under it (lk_footer)."""
@@ -46,9 +46,6 @@ def spaced_width(s, font, track):
     return sum(d.textlength(ch, font=font) + track for ch in s) - track
 
 
-spaced(12 * S, 10 * S, "CLASSIC SERIES", tiny, DIM, 1.2 * S)
-w = spaced_width("02", tiny, 1.2 * S)
-spaced(228 * S - w, 10 * S, "02", tiny, SIGNAL, 1.2 * S)
 spaced(12 * S, 176 * S, "PALME", title, INK, 6.4 * S)
 spaced(13 * S, 206 * S, "ONDES MARTENOT", tiny, DIM, 1.2 * S)
 

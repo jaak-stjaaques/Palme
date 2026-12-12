@@ -1,7 +1,7 @@
 # PALME
 
 <p align="center">
-  <img src="docs/screenshots/boot.png" width="320" alt="PALME boot screen: CLASSIC SERIES 02 on top; the palme, a lyre-shaped loudspeaker with its strings fanning out, drawn in thin lines, one string amber; PALME, ONDES MARTENOT">
+  <img src="docs/screenshots/boot.png" width="320" alt="PALME boot screen: the palme, a lyre-shaped loudspeaker with its strings fanning out, drawn in thin lines, one string amber; PALME, ONDES MARTENOT">
   <img src="docs/screenshots/ruban.png" width="320" alt="LE RUBAN: a thin wire with the keys as ticks under it, an amber ring sliding along it, and under it the amber trail of the ring's path over the last seconds; MODE RUBAN, GLISS 192 MS, RING ON THE KEY, VIBRATO 23 CENTS">
 </p>
 <p align="center">
